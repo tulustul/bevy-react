@@ -829,6 +829,18 @@ impl Plugin for ReactUiPlugin {
             ),
         );
 
+        // Send this frame's input to React before applying its commits, so an
+        // answer that is ready by then lands in this frame. The other way
+        // round, every answer waits for the next one.
+        app.configure_sets(
+            Update,
+            ReactApplySet
+                .after(PointerCaptureSet)
+                .after(collect_ui_events)
+                .after(collect_hover_events)
+                .after(crate::keyboard::collect_keyboard_events),
+        );
+
         // The built-in bindings: the built-in messages', requests', and
         // events' payload types, and the `filter` registry's built-ins (blur,
         // the color-matrix ops, …) — `AssetServer`-free, shaders load lazily
