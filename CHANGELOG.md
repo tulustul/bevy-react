@@ -5,6 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Opt-in same-frame commits.** `ReactUiPlugin::same_frame_commits(limit)`
+  makes each `Update` wait, up to `limit`, for React to handle the input Bevy
+  sent it, so React's answer is applied and laid out in the frame the input
+  arrived instead of the next one. It costs the time React takes, on the
+  frame thread, and does not wait for commits React makes by itself (timers,
+  `fetch`). Native only. `ReactSyncSet` orders systems against the wait, and
+  `ReactSyncStats` reports how long it waited and how often it gave up.
+
 ### Changed
 
 - **Input reaches React before its commits are applied.** In each frame
