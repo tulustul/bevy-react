@@ -42,6 +42,8 @@ pub struct HostSenders {
     pub request: Sender<RawRequest>,
     /// Shared-value animation commands (`op_animate`).
     pub anim: Sender<AnimationCommand>,
+    /// Answers [`Outbound::Sync`](crate::protocol::outbound::Outbound::Sync).
+    pub synced: Sender<u64>,
 }
 
 /// One op batch's side data (see [`HostSenders::flush`]).

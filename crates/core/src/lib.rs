@@ -104,6 +104,8 @@ pub mod filters;
 // re-exported at the crate root below.
 pub mod animations;
 pub mod background_image;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_sync;
 pub mod image_rendering;
 pub mod layer;
 pub mod render_target;
@@ -174,6 +176,8 @@ pub use bridge::{ReactInteraction, ReactNode};
 pub use devtools::DevtoolsConfig;
 pub use event::{ReactEvent, ReactEvents};
 pub use filters::{ReactFilter, ReactMorphFilter};
+#[cfg(not(target_arch = "wasm32"))]
+pub use frame_sync::{ReactSyncSet, ReactSyncStats};
 #[cfg(not(target_arch = "wasm32"))]
 pub use js_thread::JsEngine;
 pub use message::{ReactAppExt, ReactMessage, ReactPayload};

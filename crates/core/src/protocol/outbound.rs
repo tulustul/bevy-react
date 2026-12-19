@@ -108,6 +108,10 @@ pub enum Outbound {
         token: u64,
         finished: bool,
     },
+    /// Same-frame marker (see [`crate::frame_sync`]): the JS host answers it
+    /// itself, so it never reaches JS.
+    #[serde(skip)]
+    Sync(u64),
     /// Hot-reload sentinel: make the JS event loop exit so the runtime rebuilds.
     Reload,
 }

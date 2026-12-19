@@ -109,6 +109,8 @@ pub struct ReactUiPlugin {
     precompile_filters: PrecompileFilters,
     #[cfg(not(target_arch = "wasm32"))]
     engine: Option<crate::js_thread::JsEngine>,
+    #[cfg(not(target_arch = "wasm32"))]
+    same_frame_commits: Option<std::time::Duration>,
 }
 
 /// One partition's selection for [`PrecompileFilters`].
@@ -162,6 +164,8 @@ impl ReactUiPlugin {
             precompile_filters: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             engine: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            same_frame_commits: None,
         }
     }
 
@@ -258,6 +262,20 @@ impl ReactUiPlugin {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn engine(mut self, engine: crate::js_thread::JsEngine) -> Self {
         self.engine = Some(engine);
+        self
+    }
+
+    /// Show React's answer to input in the frame the input arrived, instead of
+    /// the next one: each `Update` waits up to `limit` for React to handle the
+    /// events Bevy has sent it. Off by default.
+    ///
+    /// React still runs on its own thread. A render that takes longer than
+    /// `limit` lands in a later frame, as it would without this. Commits React
+    /// makes by itself (timers, `fetch`) are never waited for. Not on the web,
+    /// where blocking the page's thread would block React too.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn same_frame_commits(mut self, limit: std::time::Duration) -> Self {
+        self.same_frame_commits = Some(limit);
         self
     }
 
@@ -597,6 +615,7 @@ impl Plugin for ReactUiPlugin {
         let (emit_tx, emit_rx) = crossbeam_channel::unbounded::<ReactMessage>();
         let (request_tx, request_rx) = crossbeam_channel::unbounded::<RawRequest>();
         let (anim_tx, anim_rx) = crossbeam_channel::unbounded::<AnimationCommand>();
+        let (synced_tx, synced_rx) = crossbeam_channel::unbounded::<u64>();
 
         // Spawn/install the target's JS host: native runs an embedded JS engine on
         // a dedicated thread (fed from disk, with hot reload); web runs React in the
@@ -630,6 +649,7 @@ impl Plugin for ReactUiPlugin {
                 emit: emit_tx,
                 request: request_tx,
                 anim: anim_tx,
+                synced: synced_tx,
             },
         );
         app.insert_resource(crate::reconcile::FlushInfos(flush_rx));
@@ -834,12 +854,32 @@ impl Plugin for ReactUiPlugin {
         // round, every answer waits for the next one.
         app.configure_sets(
             Update,
-            ReactApplySet
+            (
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::frame_sync::ReactSyncSet,
+                ReactApplySet,
+            )
+                .chain()
                 .after(PointerCaptureSet)
                 .after(collect_ui_events)
                 .after(collect_hover_events)
                 .after(crate::keyboard::collect_keyboard_events),
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(limit) = self.same_frame_commits {
+            app.insert_resource(crate::frame_sync::FrameSync {
+                acks: synced_rx,
+                limit,
+                last: 0,
+            })
+            .init_resource::<crate::frame_sync::ReactSyncStats>()
+            .add_systems(
+                Update,
+                crate::frame_sync::wait_for_react.in_set(crate::frame_sync::ReactSyncSet),
+            );
+        }
+        #[cfg(target_arch = "wasm32")]
+        drop(synced_rx);
 
         // The built-in bindings: the built-in messages', requests', and
         // events' payload types, and the `filter` registry's built-ins (blur,

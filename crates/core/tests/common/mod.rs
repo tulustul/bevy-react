@@ -21,6 +21,8 @@ pub struct Js {
     pub emits: Receiver<ReactMessage>,
     pub flushes: Receiver<FlushInfo>,
     pub reload: UnboundedSender<()>,
+    /// Answers to [`Self::sync`].
+    pub synced: Receiver<u64>,
     /// The app script: rewrite it, then signal [`Self::reload`].
     pub app: PathBuf,
     // Held open: a dropped outbound sender reads as shutdown to a parked
@@ -49,6 +51,7 @@ impl Js {
         let (emit_tx, emits) = crossbeam_channel::unbounded();
         let (request_tx, _requests) = crossbeam_channel::unbounded();
         let (anim_tx, _anims) = crossbeam_channel::unbounded();
+        let (synced_tx, synced) = crossbeam_channel::unbounded();
         let (outbound, outbound_rx) = tokio::sync::mpsc::unbounded_channel();
         let (reload, reload_rx) = tokio::sync::mpsc::unbounded_channel();
         let senders = HostSenders {
@@ -57,6 +60,7 @@ impl Js {
             emit: emit_tx,
             request: request_tx,
             anim: anim_tx,
+            synced: synced_tx,
         };
         spawn_js_thread(
             engine,
@@ -72,6 +76,7 @@ impl Js {
             emits,
             flushes,
             reload,
+            synced,
             app: app_path,
             outbound,
             _requests,
@@ -89,6 +94,13 @@ impl Js {
                     ..Default::default()
                 },
             })
+            .expect("JS thread gone");
+    }
+
+    /// Queue a same-frame marker behind everything sent so far.
+    pub fn sync(&self, marker: u64) {
+        self.outbound
+            .send(Outbound::Sync(marker))
             .expect("JS thread gone");
     }
 
