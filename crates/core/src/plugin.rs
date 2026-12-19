@@ -1395,4 +1395,104 @@ mod tests {
             .is_captured()
         );
     }
+
+    /// The real plugin in a headless app, with `contradict` run on it before
+    /// its schedules are built. Returns what building `Update` gave.
+    fn build_update(
+        contradict: impl FnOnce(&mut App),
+    ) -> Result<
+        Option<bevy::ecs::schedule::ScheduleBuildMetadata>,
+        bevy::ecs::schedule::ScheduleBuildError,
+    > {
+        let dir =
+            std::env::temp_dir().join(format!("bevy-react-plugin-order-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("vendor.js"), "").unwrap();
+        std::fs::write(dir.join("app.js"), "").unwrap();
+
+        let mut app = App::new();
+        app.add_plugins((
+            bevy::app::TaskPoolPlugin::default(),
+            bevy::time::TimePlugin,
+            bevy::transform::TransformPlugin,
+            bevy::input::InputPlugin,
+            bevy::input_focus::InputFocusPlugin,
+            bevy::window::WindowPlugin::default(),
+            bevy::asset::AssetPlugin::default(),
+        ));
+        app.add_plugins((
+            (
+                bevy::image::ImagePlugin::default(),
+                bevy::image::TextureAtlasPlugin,
+            ),
+            bevy::mesh::MeshPlugin,
+            bevy::camera::CameraPlugin,
+            bevy::text::TextPlugin,
+            bevy::ui::UiPlugin,
+            bevy::picking::input::PointerInputPlugin,
+            bevy::picking::PickingPlugin,
+            bevy::picking::InteractionPlugin,
+            bevy::ui_widgets::UiWidgetsPlugins,
+        ));
+        app.init_asset::<bevy::shader::Shader>();
+        app.add_plugins(ReactUiPlugin::new(dir.join("app.js")).hot_reload(false));
+        contradict(&mut app);
+        while app.plugins_state() == bevy::app::PluginsState::Adding {}
+        app.finish();
+        app.cleanup();
+        app.world_mut()
+            .schedule_scope(Update, |world, schedule| schedule.initialize(world))
+    }
+
+    /// Input goes to React before its commits are applied: `ReactApplySet`
+    /// runs after every collector that sends input. Each ordering is checked
+    /// by requiring the opposite and expecting a dependency cycle, so the
+    /// check needs no timing. The control shows the schedule builds without
+    /// the contradiction.
+    #[test]
+    fn input_is_sent_before_commits_are_applied() {
+        use crate::reconcile::{collect_hover_events, collect_ui_events};
+        use bevy::ecs::schedule::ScheduleBuildError;
+
+        // Bevy keeps the cycle error's type private, so tell a cycle from the
+        // other ways a schedule can fail by its message.
+        fn is_cycle(
+            result: Result<Option<bevy::ecs::schedule::ScheduleBuildMetadata>, ScheduleBuildError>,
+        ) -> bool {
+            matches!(
+                &result,
+                Err(ScheduleBuildError::DependencySort(_) | ScheduleBuildError::FlatDependencySort(_))
+                    if format!("{:?}", result.as_ref().err()).contains("Cycle(")
+            )
+        }
+
+        build_update(|_| {}).expect("the control: the schedule builds as it is");
+
+        let contradictions: [(&str, fn(&mut App)); 4] = [
+            ("PointerCaptureSet", |app| {
+                app.configure_sets(Update, ReactApplySet.before(PointerCaptureSet));
+            }),
+            ("collect_ui_events", |app| {
+                app.configure_sets(Update, ReactApplySet.before(collect_ui_events));
+            }),
+            ("collect_hover_events", |app| {
+                app.configure_sets(Update, ReactApplySet.before(collect_hover_events));
+            }),
+            ("collect_keyboard_events", |app| {
+                app.configure_sets(
+                    Update,
+                    ReactApplySet.before(crate::keyboard::collect_keyboard_events),
+                );
+            }),
+        ];
+        let unordered: Vec<_> = contradictions
+            .into_iter()
+            .filter(|(_, contradict)| !is_cycle(build_update(contradict)))
+            .map(|(name, _)| name)
+            .collect();
+        assert!(
+            unordered.is_empty(),
+            "not ordered before ReactApplySet: {unordered:?}"
+        );
+    }
 }
