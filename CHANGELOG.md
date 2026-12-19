@@ -3,6 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **React wakes a sleeping event loop.** An app that redraws on demand
+  (`WinitSettings::desktop_app()`, any `UpdateMode::Reactive`) used to show a
+  commit, message, request or animation only after the next input event. The
+  JS host now wakes the event loop after queueing each one, and frames keep
+  coming while an animated value or a style transition is moving. The `winit`
+  cargo feature (on by default in `bevy-react`) wires this to winit's event
+  loop; an app with its own runner installs a callback with
+  `RedrawWaker::install`.
+
 ## [0.9.0] - 2026-11-23
 
 ### Added

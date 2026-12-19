@@ -159,6 +159,25 @@ operations are exposed to the browser's JS engine, and a Bevy system
 delivers events to JS each frame. The bundle is the same as natively. See
 [Web builds](tooling/web.md).
 
+## Apps that redraw on demand
+
+React runs on its own thread, so a commit can arrive while Bevy's event
+loop is asleep. An app that only updates when something happens
+(`WinitSettings::desktop_app()`, or any `UpdateMode::Reactive`) would show
+it only after the next input event. After queueing a commit, message,
+request or animation command, the JS host wakes the event loop. Bevy then
+keeps requesting frames while an animated value or a style transition is
+still moving, because that motion sends nothing from React.
+
+With the `winit` cargo feature (on by default) this is wired to winit's
+event loop. An app with its own runner installs a callback before
+`App::run`; until one is installed, waking does nothing, which suits a
+runner that updates every frame:
+
+```rust
+app.world().resource::<RedrawWaker>().install(wake_my_event_loop);
+```
+
 ## What this means for performance
 
 - Re-render freely: unchanged props cost nothing to send.
