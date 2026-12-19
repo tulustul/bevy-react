@@ -43,6 +43,10 @@ devtools = []
 # has one). Not a default here, so a standalone core build/test stays
 # winit-free; the `bevy-react` facade turns it on by default.
 custom_cursor = ["bevy/custom_cursor"]
+# Wake winit's event loop when React commits, so the UI updates in an app that
+# only redraws on demand (`WinitSettings::desktop_app`). Needs a winit backend,
+# like `custom_cursor`.
+winit = ["bevy/bevy_winit"]
 # SVG `<text>` support in file-mode SVGs (`<image src="x.svg">`): pulls in
 # usvg's font machinery (fontdb + a system-font scan). Off by default — most
 # icon/illustration SVGs have no text. usvg splits the two halves: `text` is

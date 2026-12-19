@@ -106,6 +106,7 @@ pub mod animations;
 pub mod background_image;
 pub mod image_rendering;
 pub mod layer;
+mod redraw;
 pub mod render_target;
 // The SVG subsystem (parse + CPU rasterization via resvg/tiny-skia).
 pub mod svg;
@@ -183,6 +184,7 @@ pub use plugin::{
     ReactUiPlugin,
 };
 pub use reconcile::OpApplyStats;
+pub use redraw::RedrawWaker;
 pub use render_target::{
     PortalCamera, RenderMode, RenderTarget, RenderTargetSpec, RenderTargets, Resolution,
 };

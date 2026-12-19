@@ -155,6 +155,7 @@ impl Harness {
             emit: emit_tx,
             request: request_tx,
             anim: anim_tx,
+            waker: Default::default(),
         };
         spawn_js_thread(
             engine,

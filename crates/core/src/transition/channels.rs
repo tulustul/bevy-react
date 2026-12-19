@@ -106,6 +106,12 @@ impl TransitionState {
             || self.shared.size.is_some()
     }
 
+    /// Whether this node still has motion to play, in any channel of
+    /// `drive_transitions` or the layout drive: the app has to keep drawing.
+    pub(crate) fn needs_frames(&self) -> bool {
+        !self.settled || self.layout.in_flight()
+    }
+
     /// Whether the node's own `size` channel is easing a `Node` dimension
     /// right now — while it is, the layout channel adopts each frame's rect
     /// silently (the one cause of a rect change the engine can attribute),
