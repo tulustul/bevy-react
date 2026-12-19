@@ -40,6 +40,10 @@ applies them in order, and then lays out and renders as usual.
   React renders on its own thread, so a slow render delays the update but
   never stalls a Bevy frame. On the web the two share the browser's main
   thread.
+- Within a frame, Bevy sends that frame's input (pointer, clicks, hover,
+  keys) to React before it applies commits, so an answer that is ready by
+  then lands in the same frame. A system that reads the result orders itself
+  `.after(ReactApplySet)`.
 - Props cross generically. Every prop except `children`, `key` and `ref` is
   sent; a handler such as `onClick` crosses only as a flag, and the function
   stays in JS. Bevy decodes each prop against the element's registered

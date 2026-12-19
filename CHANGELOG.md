@@ -3,6 +3,17 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Input reaches React before its commits are applied.** In each frame
+  `ReactApplySet` now runs after the pointer, click, hover and keyboard
+  collectors, so a commit React has ready by then (an answer to this frame's
+  input) is applied in the same frame. Before, the order was unspecified and
+  an answer could wait a frame. A system that must see the result still
+  orders itself `.after(ReactApplySet)`.
+
 ## [0.9.0] - 2026-11-23
 
 ### Added
