@@ -1360,10 +1360,7 @@ mod tests {
     /// its schedules are built. Returns what building `Update` gave.
     fn build_update(
         contradict: impl FnOnce(&mut App),
-    ) -> Result<
-        Option<bevy::ecs::schedule::ScheduleBuildMetadata>,
-        bevy::ecs::schedule::ScheduleBuildError,
-    > {
+    ) -> Result<(), bevy::ecs::schedule::ScheduleBuildError> {
         let dir =
             std::env::temp_dir().join(format!("bevy-react-plugin-order-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1402,6 +1399,7 @@ mod tests {
         app.cleanup();
         app.world_mut()
             .schedule_scope(Update, |world, schedule| schedule.initialize(world))
+            .map(|_| ())
     }
 
     /// Input goes to React before its commits are applied: `ReactApplySet`
@@ -1416,9 +1414,7 @@ mod tests {
 
         // Bevy keeps the cycle error's type private, so tell a cycle from the
         // other ways a schedule can fail by its message.
-        fn is_cycle(
-            result: Result<Option<bevy::ecs::schedule::ScheduleBuildMetadata>, ScheduleBuildError>,
-        ) -> bool {
+        fn is_cycle(result: Result<(), ScheduleBuildError>) -> bool {
             matches!(
                 &result,
                 Err(ScheduleBuildError::DependencySort(_) | ScheduleBuildError::FlatDependencySort(_))
@@ -1428,7 +1424,8 @@ mod tests {
 
         build_update(|_| {}).expect("the control: the schedule builds as it is");
 
-        let contradictions: [(&str, fn(&mut App)); 4] = [
+        type Contradiction = fn(&mut App);
+        let contradictions: [(&str, Contradiction); 4] = [
             ("PointerCaptureSet", |app| {
                 app.configure_sets(Update, ReactApplySet.before(PointerCaptureSet));
             }),
