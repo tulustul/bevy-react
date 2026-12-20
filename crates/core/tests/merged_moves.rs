@@ -206,6 +206,8 @@ fn different_gestures_stay_apart() {
         wheel_then(|e| e.ctrl_key = Some(true)),
         wheel_then(|e| e.delta_mode = Some("line".into())),
         wheel_then(|e| e.x = Some(0.75)),
+        wheel_then(|e| e.y = Some(0.75)),
+        wheel_then(|e| e.client_x = Some(6.0)),
         wheel_then(|e| e.client_y = Some(21.0)),
     ] {
         assert_eq!(
