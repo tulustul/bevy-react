@@ -11,7 +11,7 @@ use bevy_react_core::animations::AnimationCommand;
 use bevy_react_core::js_thread::{FlushInfo, HostSenders, JsEngine, spawn_js_thread};
 use bevy_react_core::protocol::op::Op;
 use bevy_react_core::protocol::outbound::{Outbound, UiEvent};
-use bevy_react_core::{RawRequest, ReactMessage};
+use bevy_react_core::{RawRequest, ReactMessage, RedrawWaker};
 use crossbeam_channel::{Receiver, RecvTimeoutError};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -21,6 +21,8 @@ pub struct Js {
     pub emits: Receiver<ReactMessage>,
     pub flushes: Receiver<FlushInfo>,
     pub reload: UnboundedSender<()>,
+    /// What the JS host wakes after queueing work.
+    pub waker: RedrawWaker,
     /// The app script: rewrite it, then signal [`Self::reload`].
     pub app: PathBuf,
     // Held open: a dropped outbound sender reads as shutdown to a parked
@@ -51,12 +53,14 @@ impl Js {
         let (anim_tx, _anims) = crossbeam_channel::unbounded();
         let (outbound, outbound_rx) = tokio::sync::mpsc::unbounded_channel();
         let (reload, reload_rx) = tokio::sync::mpsc::unbounded_channel();
+        let waker = RedrawWaker::default();
         let senders = HostSenders {
             ops: ops_tx,
             flush: flush_tx,
             emit: emit_tx,
             request: request_tx,
             anim: anim_tx,
+            waker: waker.clone(),
         };
         spawn_js_thread(
             engine,
@@ -72,6 +76,7 @@ impl Js {
             emits,
             flushes,
             reload,
+            waker,
             app: app_path,
             outbound,
             _requests,

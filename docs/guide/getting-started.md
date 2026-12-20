@@ -265,6 +265,7 @@ Every feature except `svg_text` and `quickjs` is on by default:
 | `surface`       | `<surface>`, UI rendered into offscreen textures (`SurfacePlugin`)   | yes     |
 | `devtools`      | the F12 inspector (never runs in release builds)                     | yes     |
 | `custom_cursor` | `ReactUiPlugin::cursor`, named image cursors (pulls in `bevy_winit`) | yes     |
+| `winit`         | wakes winit's event loop when React commits                          | yes     |
 | `svg_text`      | `<text>` inside `.svg` files shown with `<image>` (pulls in fontdb)  | no      |
 
 To compile in only what you use:

@@ -419,6 +419,9 @@ impl Plugin for ReactUiPlugin {
         app.world()
             .resource::<crate::ext::ExtRegistrySlot>()
             .fill(registry);
+        // `WinitPlugin` may come before or after this one; by now it has built.
+        #[cfg(feature = "winit")]
+        crate::redraw::install_winit_waker(app.world());
     }
 
     fn build(&self, app: &mut App) {
@@ -615,6 +618,8 @@ impl Plugin for ReactUiPlugin {
         app.add_react_elements(crate::elements::CORE_ELEMENTS);
         let ext_slot = crate::ext::ExtRegistrySlot::default();
         app.insert_resource(ext_slot.clone());
+        let waker = crate::redraw::RedrawWaker::default();
+        app.insert_resource(waker.clone());
         let outbound_tx = host::spawn(
             app,
             HostConfig {
@@ -630,6 +635,7 @@ impl Plugin for ReactUiPlugin {
                 emit: emit_tx,
                 request: request_tx,
                 anim: anim_tx,
+                waker: waker.clone(),
             },
         );
         app.insert_resource(crate::reconcile::FlushInfos(flush_rx));
@@ -674,6 +680,9 @@ impl Plugin for ReactUiPlugin {
         .init_resource::<crate::render_target::RenderTargets>()
         .add_systems(Startup, crate::layer::pick3d::init_transform3d_pointer)
         .add_systems(Startup, setup)
+        // After every `Update` driver has advanced its eases.
+        .add_message::<bevy::window::RequestRedraw>()
+        .add_systems(Last, crate::redraw::request_redraw_while_animating)
         .add_systems(
             PreUpdate,
             (dispatch_react_messages, dispatch_react_requests),

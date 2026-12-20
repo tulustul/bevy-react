@@ -72,6 +72,7 @@ impl Host {
             devtools,
         });
         let _ = self.senders.ops.send(ops.0);
+        self.senders.waker.wake();
         Ok(())
     }
 
@@ -84,6 +85,7 @@ impl Host {
     // needs the type erased, but high-frequency events still pay for it.
     pub fn emit(&self, name: String, value: serde_json::Value) {
         let _ = self.senders.emit.send(ReactMessage { name, value });
+        self.senders.waker.wake();
     }
 
     /// JS → Bevy: send a correlated request. The reply comes back
@@ -91,6 +93,7 @@ impl Host {
     /// the JS event loop matches to the pending promise.
     pub fn request(&self, id: u64, name: String, value: serde_json::Value) {
         let _ = self.senders.request.send(RawRequest { id, name, value });
+        self.senders.waker.wake();
     }
 
     /// JS → Bevy: declare/start/stop a shared-value animation. Fire-and-forget
@@ -98,6 +101,7 @@ impl Host {
     /// drives the value each frame, so per-frame interpolation never crosses back.
     pub fn animate(&self, cmd: AnimationCommand) {
         let _ = self.senders.anim.send(cmd);
+        self.senders.waker.wake();
     }
 
     /// Bevy → JS: the next outbound message (UI event, app event, request

@@ -29,7 +29,7 @@ path = "src/lib.rs"
 # everything except `svg_text` and `quickjs`, like bevy's `DefaultPlugins`: an
 # app trims with `default-features = false` and lists what it uses.
 [features]
-default = ["v8", "svg", "anchor", "canvas", "portal", "surface", "devtools", "custom_cursor"]
+default = ["v8", "svg", "anchor", "canvas", "portal", "surface", "devtools", "custom_cursor", "winit"]
 # The JS engine the React bundle runs on (native targets; ignored on the web).
 # An app needs one; an engine left out is neither downloaded nor linked. With
 # both, `ReactUiPlugin::engine` picks (V8 by default).
@@ -57,6 +57,8 @@ devtools = [
 # Named custom image cursors (`ReactUiPlugin::cursor`). Pulls in `bevy_winit`
 # (needs `bevy/x11` or `bevy/wayland` on Linux — every windowed app has one).
 custom_cursor = ["bevy_react_core/custom_cursor"]
+# Wake winit's event loop when React commits, for apps that redraw on demand.
+winit = ["bevy_react_core/winit"]
 # SVG `<text>` in file-mode SVGs (`<image src="x.svg">`, not the `svg`
 # feature's JSX `<svg>`): pulls in fontdb and scans system fonts.
 svg_text = ["bevy_react_core/svg_text"]

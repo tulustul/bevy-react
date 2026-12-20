@@ -42,6 +42,8 @@ pub struct HostSenders {
     pub request: Sender<RawRequest>,
     /// Shared-value animation commands (`op_animate`).
     pub anim: Sender<AnimationCommand>,
+    /// Wakes a sleeping event loop; called after each send.
+    pub waker: crate::redraw::RedrawWaker,
 }
 
 /// One op batch's side data (see [`HostSenders::flush`]).
