@@ -3,6 +3,27 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Opt-in same-frame commits.** `ReactUiPlugin::same_frame_commits(limit)`
+  makes each `Update` wait, up to `limit`, for React to handle the input Bevy
+  sent it, so React's answer is applied and laid out in the frame the input
+  arrived instead of the next one. It costs the time React takes, on the
+  frame thread, and does not wait for commits React makes by itself (timers,
+  `fetch`). Native only. `ReactSyncSet` orders systems against the wait, and
+  `ReactSyncStats` reports how long it waited and how often it gave up.
+
+### Changed
+
+- **Input reaches React before its commits are applied.** In each frame
+  `ReactApplySet` now runs after the pointer, click, hover and keyboard
+  collectors, so a commit React has ready by then (an answer to this frame's
+  input) is applied in the same frame. Before, the order was unspecified and
+  an answer could wait a frame. A system that must see the result still
+  orders itself `.after(ReactApplySet)`.
+
 ## [0.9.0] - 2026-11-23
 
 ### Added

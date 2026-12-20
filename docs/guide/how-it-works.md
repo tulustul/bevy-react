@@ -40,6 +40,10 @@ applies them in order, and then lays out and renders as usual.
   React renders on its own thread, so a slow render delays the update but
   never stalls a Bevy frame. On the web the two share the browser's main
   thread.
+- Within a frame, Bevy sends that frame's input (pointer, clicks, hover,
+  keys) to React before it applies commits, so an answer that is ready by
+  then lands in the same frame. A system that reads the result orders itself
+  `.after(ReactApplySet)`.
 - Props cross generically. Every prop except `children`, `key` and `ref` is
   sent; a handler such as `onClick` crosses only as a flag, and the function
   stays in JS. Bevy decodes each prop against the element's registered
@@ -158,6 +162,28 @@ The page loads `vendor.js` and `app.js` next to the wasm module, the bridge
 operations are exposed to the browser's JS engine, and a Bevy system
 delivers events to JS each frame. The bundle is the same as natively. See
 [Web builds](tooling/web.md).
+
+## Same-frame commits
+
+By default React's answer to an input shows up a frame or more later,
+because React renders on its own thread while Bevy carries on. For an
+interaction that has to look immediate, such as dragging something under the
+pointer, `ReactUiPlugin::same_frame_commits(limit)` makes each frame wait for
+React:
+
+```rust
+app.add_plugins(ReactUiPlugin::new("ui/dist/app.js").same_frame_commits(Duration::from_millis(4)));
+```
+
+After sending the frame's input, Bevy waits until React has handled it and
+committed, or until `limit` has passed, and then applies the commits and lays
+out. The frame takes as long as React does, up to `limit`. A render that
+takes longer lands in a later frame, as it would without the option.
+Commits React makes by itself (timers, `fetch`) are never waited for. It is
+off by default and not available on the web, where the wait would block
+React too. Order a system `.after(ReactSyncSet)` to run once the wait is
+over; `ReactSyncStats` has the time the last frame waited and how many
+frames gave up.
 
 ## What this means for performance
 

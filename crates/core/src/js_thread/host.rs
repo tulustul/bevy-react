@@ -105,21 +105,32 @@ impl Host {
     /// dropped). Async so the JS loop parks on it cheaply.
     pub fn next_event(&self) -> impl Future<Output = Option<Outbound>> + use<> {
         let handles = self.event_loop.clone();
+        let synced = self.senders.synced.clone();
         async move {
             let mut events = handles.outbound.lock().await;
             let mut reload = handles.reload.lock().await;
-            tokio::select! {
-                ev = events.recv() => ev, // Some(outbound), or None on shutdown
-                r = reload.recv() => match r {
-                    Some(()) => {
-                        handles.reload_flag.set(true);
-                        // Wake `pump`: timers may be keeping the event loop
-                        // from going idle, so it can't notice the reload alone.
-                        handles.reload_notify.notify_one();
-                        Some(Outbound::Reload)
+            loop {
+                let event = tokio::select! {
+                    ev = events.recv() => ev, // Some(outbound), or None on shutdown
+                    r = reload.recv() => match r {
+                        Some(()) => {
+                            handles.reload_flag.set(true);
+                            // Wake `pump`: timers may be keeping the event loop
+                            // from going idle, so it can't notice the reload alone.
+                            handles.reload_notify.notify_one();
+                            Some(Outbound::Reload)
+                        }
+                        None => None, // reload sender dropped => shutdown
                     }
-                    None => None, // reload sender dropped => shutdown
-                }
+                };
+                let Some(Outbound::Sync(marker)) = event else {
+                    return event;
+                };
+                // Everything sent before the marker has been handled. Yield
+                // once so the engine also drains the microtasks it left behind
+                // (a resolved request's `then`, say) before Bevy goes on.
+                tokio::task::yield_now().await;
+                let _ = synced.send(marker);
             }
         }
     }
