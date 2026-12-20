@@ -101,21 +101,21 @@ impl Plugin for SvgPlugin {
         );
         // The crate's per-frame systems, ordered by the contract's sets: the
         // shape transition drive (after the op drain snapped the targets), the
-        // driven-attr consumer (after the engine's publish), both before the
-        // raster so a moving attr paints the same frame; the event-position
-        // sync in its slot before the event collectors.
+        // driven-attr consumer (after the engine's publish); the event-position
+        // sync in its slot before the event collectors. The raster runs after
+        // layout, so a moving attr and a new size both paint the same frame.
         app.add_systems(
             Update,
             (
-                transition::drive_shape_transitions
-                    .after(bevy_react_core::ReactApplySet)
-                    .before(ElementRasterSet),
+                transition::drive_shape_transitions.after(bevy_react_core::ReactApplySet),
                 animate::apply_driven_shape_attrs
-                    .after(bevy_react_core::animations::AnimationSet::Apply)
-                    .before(ElementRasterSet),
-                surface::update_jsx_svg_surfaces.in_set(ElementRasterSet),
+                    .after(bevy_react_core::animations::AnimationSet::Apply),
                 interact::sync_shape_event_pos.in_set(InteractionSyncSet),
             ),
+        );
+        app.add_systems(
+            PostUpdate,
+            surface::update_jsx_svg_surfaces.in_set(ElementRasterSet),
         );
     }
 

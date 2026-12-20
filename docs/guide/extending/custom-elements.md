@@ -352,12 +352,20 @@ names:
 | `AnimationSet::Apply` | `Update`     | Run `.after` it to read this frame's `DrivenExtValues`           |
 | `InteractionSyncSet`  | `Update`     | Fill `EventLocalPos`, or `ReactInteraction` where picking can't  |
 | `ElementOverrideSet`  | `Update`     | Override this frame's animated and eased values                  |
-| `ElementRasterSet`    | `Update`     | Repaint an element-owned texture from this frame's final state   |
+| `ElementRasterSet`    | `PostUpdate` | Repaint an element-owned texture sized by its node               |
+| `ElementRasterSet`    | `Update`     | Repaint one that doesn't depend on layout                        |
 | `PickRefineSet`       | `PreUpdate`  | Refine a node's picking hit into a sub-element hit               |
 | `MeasureStampSet`     | `PostUpdate` | Re-stamp an intrinsic `ContentSize` measure before layout        |
 
 The sets other than `ReactApplySet` (crate root) and `AnimationSet`
 (`bevy_react::animations`) live in `bevy_react::ext`.
+
+`ElementRasterSet` is in two schedules. Both see this frame's final attribute
+and animated values. Use `PostUpdate` for a texture sized by its node: there
+the set is after layout, so a new, resized or rescaled node is painted in the
+frame it is laid out. In `Update`, `ComputedNode` still holds last frame's
+size, so the texture would be blank for the node's first frame and stretched
+for one after each resize.
 
 ## Typing
 

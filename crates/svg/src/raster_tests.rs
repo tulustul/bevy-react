@@ -712,10 +712,11 @@ fn removing_a_groups_last_child_clears_its_paint() {
 
 // --- Transition-eased shape attrs (E3) ---
 
-/// [`jsx_app`] with the SAME writer→raster ordering the plugin declares for
-/// the shape transition drive (svg's own system, `register_systems`):
-/// `drive_shape_transitions` after `apply_js_ops` and `update_jsx_svg_surfaces`
-/// after BOTH. Manual `Time` so the ease can be advanced to exact points.
+/// [`jsx_app`] with the shape transition drive, in the writer→raster order the
+/// plugin gives: `drive_shape_transitions` after `apply_js_ops`, and
+/// `update_jsx_svg_surfaces` after both. The plugin gets the latter by running
+/// the raster in `PostUpdate`; here layout is fabricated, so all of it is in
+/// `Update`. Manual `Time` so the ease can be advanced to exact points.
 fn jsx_transition_app() -> (App, crossbeam_channel::Sender<Vec<Op>>) {
     let (mut app, tx) = crate::test_app_manual_time();
     app.init_resource::<bevy_react_core::layer::LayerContentDirt>();

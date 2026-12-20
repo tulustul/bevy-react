@@ -88,8 +88,9 @@ fn touched_docs(events: &mut MessageReader<AssetEvent<SvgDocument>>) -> Vec<Asse
 /// (`dirty`), a layout resize (deferred while the engine eases the size, see
 /// [`resize_deferred`]), or a document load/hot-reload — and upload the
 /// result into the backing image. Reads the node's size from [`ComputedNode`]
-/// (already physical px, so HiDPI rasters crisp); a freshly-mounted node has
-/// no size yet and rasters next frame, once layout ran.
+/// (already physical px, so HiDPI rasters crisp). Runs in `PostUpdate` after
+/// layout, so a new, resized or rescaled node is painted in the frame it is
+/// laid out.
 #[allow(clippy::type_complexity)]
 pub fn update_svg_surfaces(
     mut images: ResMut<Assets<Image>>,
