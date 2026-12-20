@@ -533,9 +533,11 @@ export interface WheelEventData extends ModifierKeys {
   y: number;
   clientX: number;
   clientY: number;
-  /** Raw horizontal wheel delta this frame. */
+  /** Raw horizontal wheel delta this frame. When React is behind, turns at one
+   *  spot merge and this covers several frames. */
   deltaX: number;
-  /** Raw vertical wheel delta this frame; positive is wheel-down / scroll-forward. */
+  /** Raw vertical wheel delta this frame; positive is wheel-down / scroll-forward.
+   *  When React is behind, turns at one spot merge and this covers several frames. */
   deltaY: number;
   /** How to interpret the deltas: `"line"` (mouse) or `"pixel"` (trackpad). */
   deltaMode: "line" | "pixel";
@@ -601,8 +603,8 @@ export interface BevyPointerProps {
   /** The cursor moved while over this element (between `onPointerEnter` and
    *  `onPointerLeave`), a button held or not — the DOM's hover `pointermove`.
    *  Fires at most once per frame, only when the cursor actually moved; no
-   *  `button`. Like `onPointerMove` moves, waiting ones arrive as the newest,
-   *  but it never follows a drag off the element. */
+   *  `button`. Waiting moves merge as for `onPointerMove`. Unlike it, this
+   *  never follows a drag off the element. */
   onPointerHover?: (e: PointerEventData) => void;
 }
 
@@ -628,7 +630,8 @@ export interface BevyScrollProps {
 export interface BevyWheelProps {
   /** Mouse wheel over this node. Fires for **any** node (no `overflow: scroll`
    *  needed) with the raw deltas — drive a zoom, pan, or custom scroll. Handling
-   *  the wheel traps it from world systems (a 3D camera behind it won't also zoom). */
+   *  the wheel traps it from world systems (a 3D camera behind it won't also zoom).
+   *  Turns that waited for a slow render at one spot merge, their deltas added up. */
   onWheel?: (e: WheelEventData) => void;
 }
 
