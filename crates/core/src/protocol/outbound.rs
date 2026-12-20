@@ -1,5 +1,6 @@
 //! Everything Bevy sends to JS: [`UiEvent`] and the [`Outbound`] envelope.
 
+use bevy::picking::pointer::PointerId;
 use serde::{Deserialize, Serialize};
 
 use super::NodeId;
@@ -39,6 +40,11 @@ pub struct UiEvent {
     /// (primary-only, like DOM `click`) and hover/scroll/text events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub button: Option<u8>,
+    /// The pointer a pointer event came from (the mouse, one finger); `None`
+    /// on other events. Never crosses to JS: it only keeps two fingers' moves
+    /// on one node from being taken for one pointer's.
+    #[serde(skip)]
+    pub pointer: Option<PointerId>,
     /// Vertical scroll offset (logical px) → `ScrollPosition.y`. Present only for
     /// `"scroll"` events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -76,6 +82,29 @@ pub struct UiEvent {
     pub meta_key: Option<bool>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl UiEvent {
+    /// Whether `later`, the next message after this one, carries on the same
+    /// gesture, so that one event can stand for both: a move by the same
+    /// pointer, or a wheel turn with the cursor at the same spot.
+    fn continued_by(&self, later: &Self) -> bool {
+        let gesture = |e: &Self| {
+            (
+                (e.id, e.pointer, e.button),
+                (e.shift_key, e.ctrl_key, e.alt_key, e.meta_key),
+            )
+        };
+        let spot = |e: &Self| (e.x, e.y, e.client_x, e.client_y);
+        self.kind == later.kind
+            && gesture(self) == gesture(later)
+            && match self.kind.as_str() {
+                "pointerMove" | "pointerHover" => true,
+                "wheel" => spot(self) == spot(later) && self.delta_mode == later.delta_mode,
+                _ => false,
+            }
+    }
+}
+
 /// Everything that flows Bevy -> JS over the single outbound channel. Internally
 /// tagged (`t`) so `serde_v8` produces a plain JS object the JS event loop can
 /// `switch` on. Each variant serializes to a map, as internal tagging requires.
@@ -110,6 +139,32 @@ pub enum Outbound {
     },
     /// Hot-reload sentinel: make the JS event loop exit so the runtime rebuilds.
     Reload,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Outbound {
+    /// Merge `later`, the next message after this one, into this one, if both
+    /// are moves (or wheel turns) of one gesture: the newest position, and the
+    /// sum of the deltas. Otherwise `later` is handed back.
+    ///
+    /// Only for neighbours in the queue: merging past another message would
+    /// change the order JS sees.
+    pub(crate) fn merge(&mut self, later: Outbound) -> Option<Outbound> {
+        match (self, later) {
+            (Outbound::UiEvent { event }, Outbound::UiEvent { event: later })
+                if event.continued_by(&later) =>
+            {
+                let sum = |a: Option<f32>, b: Option<f32>| Some(a? + b?);
+                *event = UiEvent {
+                    delta_x: sum(event.delta_x, later.delta_x),
+                    delta_y: sum(event.delta_y, later.delta_y),
+                    ..later
+                };
+                None
+            }
+            (_, later) => Some(later),
+        }
+    }
 }
 
 /// The outcome of a React -> Bevy request. Internally tagged (`status`) so JS

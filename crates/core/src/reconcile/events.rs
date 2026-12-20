@@ -189,7 +189,8 @@ impl Modifiers {
 }
 
 /// Send one [`Outbound::UiEvent`] to the JS thread for a reconciler node.
-/// Pointer events pass the held [`Modifiers`]; `"click"` passes `None`.
+/// Pointer events pass their pointer and the held [`Modifiers`]; `"click"`
+/// passes `None`.
 pub(super) fn send_ui_event(
     bridge: &JsBridge,
     id: NodeId,
@@ -197,7 +198,7 @@ pub(super) fn send_ui_event(
     pos: Option<Vec2>,
     abs: Option<Vec2>,
     button: Option<u8>,
-    mods: Option<Modifiers>,
+    by: Option<(PointerId, Modifiers)>,
 ) {
     let mut event = UiEvent {
         id,
@@ -209,7 +210,8 @@ pub(super) fn send_ui_event(
         button,
         ..default()
     };
-    if let Some(mods) = mods {
+    if let Some((pointer, mods)) = by {
+        event.pointer = Some(pointer);
         mods.stamp(&mut event);
     }
     let _ = bridge.outbound_tx.send(Outbound::UiEvent { event });

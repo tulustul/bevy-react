@@ -41,7 +41,7 @@ mod quickjs;
 #[cfg(feature = "v8")]
 mod v8;
 
-use host::{EventLoop, Host};
+use host::{EventLoop, Host, OutboundQueue};
 
 /// The JS engine the React bundle runs on (native targets; on the web it runs
 /// in the browser's own). Each variant exists only when its cargo feature is
@@ -119,7 +119,7 @@ pub fn spawn_js_thread(
                 senders,
                 ext,
                 event_loop: EventLoop {
-                    outbound: Rc::new(Mutex::new(outbound_rx)),
+                    outbound: Rc::new(Mutex::new(OutboundQueue::new(outbound_rx))),
                     reload: Rc::new(Mutex::new(reload_rx)),
                     reload_flag: Rc::new(Cell::new(false)),
                     reload_notify: Rc::new(Notify::new()),

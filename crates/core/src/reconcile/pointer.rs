@@ -139,7 +139,11 @@ pub fn collect_pointer_events(
 ) {
     let mods = Modifiers::read(keys.as_deref());
     let transform3d = transform3d.as_deref();
-    let emit = |rnode: &ReactNode, kind: &str, pos: Vec2, abs: Vec2, button: PointerButton| {
+    let emit = |rnode: &ReactNode,
+                kind: &str,
+                pos: Vec2,
+                abs: Vec2,
+                (pointer, button): (PointerId, PointerButton)| {
         send_ui_event(
             &bridge,
             rnode.0,
@@ -147,7 +151,7 @@ pub fn collect_pointer_events(
             Some(pos),
             Some(abs),
             Some(dom_button(button)),
-            Some(mods),
+            Some((pointer, mods)),
         );
     };
 
@@ -191,7 +195,7 @@ pub fn collect_pointer_events(
             .map(|other| other.entity)
             .collect();
         if handlers.down {
-            emit(rnode, "pointerDown", pos, abs, press.button);
+            emit(rnode, "pointerDown", pos, abs, (pointer, button));
         }
     }
 
@@ -208,6 +212,7 @@ pub fn collect_pointer_events(
     let mut index = 0;
     let ActiveDrag { drags, ended } = &mut *active;
     drags.retain_mut(|drag| {
+        let by = (drag.pointer, drag.button);
         let fresh = index >= live;
         index += 1;
         // A node despawned mid-gesture keeps its binding (and the pointer)
@@ -227,7 +232,7 @@ pub fn collect_pointer_events(
                 drag.last_pos = pos;
                 drag.last_abs = sample.client;
                 if moved && handlers.moved {
-                    emit(rnode, "pointerMove", pos, sample.client, drag.button);
+                    emit(rnode, "pointerMove", pos, sample.client, by);
                 }
             }
             return true;
@@ -246,10 +251,10 @@ pub fn collect_pointer_events(
             };
             if stolen {
                 if handlers.leave {
-                    emit(rnode, "pointerLeave", pos, abs, drag.button);
+                    emit(rnode, "pointerLeave", pos, abs, by);
                 }
             } else if handlers.up {
-                emit(rnode, "pointerUp", pos, abs, drag.button);
+                emit(rnode, "pointerUp", pos, abs, by);
             }
         }
         ended.push(drag.clone());

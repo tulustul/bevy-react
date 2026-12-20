@@ -3,6 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Moves that React hasn't got to yet are merged.** When a render took longer
+  than a frame, every pointer move waited for a render of its own, and the UI
+  trailed further behind the pointer the longer a gesture lasted. Waiting
+  `onPointerMove` and `onPointerHover` events now arrive as the newest one,
+  and waiting `onWheel` events at one spot as one with their deltas added up.
+  Order is kept: only neighbouring events of one gesture merge. A React that
+  keeps up still gets every move. `UiEvent` has a new field, `pointer`, which
+  does not cross to JS.
+
 ## [0.9.0] - 2026-11-23
 
 ### Added
