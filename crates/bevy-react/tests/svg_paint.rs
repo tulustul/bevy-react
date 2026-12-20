@@ -15,7 +15,8 @@ use bevy_react::layer::LayerContentDirt;
 use bevy_react::prelude::*;
 use bevy_react::svg::SvgDocument;
 
-/// Mounts one svg of each kind, 20×20 and all red, when told to.
+/// Mounts one svg of each kind, and a file without a `width` or `height`, when
+/// told to. All are 20×20 and all red.
 const BUNDLE: &str = r##"
 const host = __bevyHost;
 const style = { width: 20, height: 20 };
@@ -29,18 +30,21 @@ const create = (id, kind, props) => ({ op: "create", id, kind, props });
       create(1, "svg", { name: "shapes", viewBox: "0 0 10 10", style }),
       create(2, "rect", { width: 10, height: 10, fill: "#f00" }),
       create(3, "image", { name: "file", src: "red.svg", style }),
+      create(4, "image", { name: "natural", src: "red.svg", style: { alignSelf: "flexStart" } }),
       { op: "append", parent: 1, child: 2 },
       { op: "append", parent: 0, child: 1 },
       { op: "append", parent: 0, child: 3 },
+      { op: "append", parent: 0, child: 4 },
     ]), false);
   }
 })();
 "##;
 
-const RED_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/></svg>"##;
+/// 20×20 by itself, the size of a node that gives none.
+const RED_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/></svg>"##;
 
-/// The `name`s of the two svgs.
-const SVGS: [&str; 2] = ["shapes", "file"];
+/// The `name`s of the svgs.
+const SVGS: [&str; 3] = ["shapes", "file", "natural"];
 
 #[react_event(name = "mountSvgs")]
 struct MountSvgs;
@@ -165,7 +169,7 @@ fn uploaded(app: &mut App) -> Vec<&'static str> {
         .collect()
 }
 
-/// Both svgs were painted by the last update, `size` physical pixels wide and
+/// Every svg was painted by the last update, `size` physical pixels wide and
 /// high, in time for that update's layer captures and render extraction.
 #[track_caller]
 fn assert_painted(app: &mut App, size: u32) {

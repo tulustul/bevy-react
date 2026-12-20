@@ -951,11 +951,14 @@ impl Plugin for ReactUiPlugin {
         // its node is painted in the frame the node is laid out (pinned by
         // the facade's `svg_paint` test). Before the resolver drains the
         // layer dirt and before the asset events go out, so the layer capture
-        // and the render extraction both see the pixels this frame.
+        // and the render extraction both see the pixels this frame. After the
+        // layout-transition drive, which can start a size flight that the
+        // file-svg raster defers for (`resize_deferred`).
         app.configure_sets(
             PostUpdate,
             crate::ext::ElementRasterSet
                 .after(bevy::ui::UiSystems::Layout)
+                .after(crate::transition::layout::drive_layout_transitions)
                 .before(crate::layer::resolve_layer_repaints)
                 .before(bevy::asset::AssetEventSystems),
         );
