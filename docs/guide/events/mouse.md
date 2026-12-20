@@ -69,6 +69,8 @@ under the pointer that owns clicks.
 - Enter and leave fire on the boundary only, not again when the element is
   pressed or released inside it.
 - A gesture's `onPointerUp` comes before its `onClick`.
+- When React is too busy to keep up, the moves waiting for it
+  [arrive as one](#when-react-falls-behind).
 
 The pointer handlers receive a `PointerEventData`:
 
@@ -167,7 +169,9 @@ pointer events, so `Ctrl`+wheel can zoom while the plain wheel scrolls.
   `deltaY`, where a DOM `WheelEvent` gives a negative one.
 - Nothing is scaled: `"line"` deltas count notches, so pick your own
   distance per line.
-- At most one event per frame, carrying the frame's accumulated delta.
+- At most one event per frame, carrying the frame's accumulated delta. When
+  React is busy for longer, one event can carry the turns of several frames
+  (see [When React falls behind](#when-react-falls-behind)).
 - The topmost element with `onWheel` whose box contains the pointer gets the
   event. Elements without `onWheel` on top of it let the wheel through,
   unless they block the pointer (`focusPolicy: "block"`, the `<button>`
@@ -177,6 +181,25 @@ pointer events, so `Ctrl`+wheel can zoom while the plain wheel scrolls.
   included, don't scroll, like a DOM `preventDefault`.
 - Scroll containers scroll by themselves; their `onScroll` reports the new
   offset (see [Overflow](../styling/overflow.md)).
+
+## When React falls behind
+
+While a handler and its render take longer than a frame, new events wait for
+them. As in a browser, moves that are waiting reach React as one, so a slow
+render skips positions instead of trailing the pointer:
+
+- Waiting `onPointerMove` or `onPointerHover` events become the newest one.
+- Waiting `onWheel` events with the cursor at the same spot become one, with
+  their `deltaX` and `deltaY` added up.
+- Only neighbours merge, and only when the element, the pointer, the button,
+  the modifier keys and the `deltaMode` are the same. Anything that happened
+  in between, such as a release, a key or an app event, keeps its place.
+- A React that keeps up gets one event for each frame the pointer moved.
+
+So work from positions, or from the distance to the last event you saw, not
+from the number of events. There is no `getCoalescedEvents()`: an app that
+needs the path in between, such as a drawing app, reads the pointer in a Bevy
+system.
 
 ## Keeping input away from the world
 

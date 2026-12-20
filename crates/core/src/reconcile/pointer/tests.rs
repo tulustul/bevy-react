@@ -319,6 +319,27 @@ fn two_pointers_drag_two_nodes() {
     assert!(dragging(&app), "the finger still drags");
 }
 
+/// Two fingers on one node: JS can't tell their moves apart, so the events
+/// name their pointer for the JS host, which must not merge them.
+#[test]
+fn an_event_names_its_pointer() {
+    let (mut app, mut rx) = drag_app();
+    let node = handler_node(&mut app, 1);
+    let fingers = [PointerId::Touch(1), PointerId::Touch(2)];
+    for finger in fingers {
+        spawn_pointer(app.world_mut(), finger, Vec2::splat(100.0));
+        press(&mut app, finger, PRIMARY, Vec2::splat(100.0), &[node]);
+    }
+    let events = frame(&mut app, &mut rx);
+    assert_eq!(kinds(&events), ["pointerDown", "pointerDown"]);
+    for finger in fingers {
+        assert!(
+            events.iter().any(|e| e.pointer == Some(finger)),
+            "{events:?}"
+        );
+    }
+}
+
 /// The mouse and its transform3d remap are one device: when both press a
 /// handler node in one frame, the remapped press wins (the quad is what the
 /// user sees) whatever the depths, and reports the real cursor as the client

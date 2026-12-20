@@ -22,7 +22,7 @@ use crate::request::RawRequest;
 /// borrow.
 #[derive(Clone)]
 pub(super) struct EventLoop {
-    pub outbound: Rc<Mutex<UnboundedReceiver<Outbound>>>,
+    pub outbound: Rc<Mutex<OutboundQueue>>,
     pub reload: Rc<Mutex<UnboundedReceiver<()>>>,
     /// Set when a reload was requested, so the outer loop rebuilds rather than
     /// exits.
@@ -31,6 +31,42 @@ pub(super) struct EventLoop {
     /// so `pump` can break out of the engine's event loop even when perpetual
     /// timers (e.g. a `setInterval` clock) keep it from ever going idle.
     pub reload_notify: Rc<Notify>,
+}
+
+/// The messages waiting for JS, in the order Bevy sent them. Moves and wheel
+/// turns that piled up while JS was busy come out merged (see
+/// [`Outbound::merge`]), so a render slower than a frame skips the positions
+/// it missed instead of trailing further behind them. Merging happens only
+/// when JS asks, so a JS side that keeps up finds nothing to merge.
+pub(super) struct OutboundQueue {
+    receiver: UnboundedReceiver<Outbound>,
+    /// The message that ended the last merge, next in line.
+    held: Option<Outbound>,
+}
+
+impl OutboundQueue {
+    pub fn new(receiver: UnboundedReceiver<Outbound>) -> Self {
+        Self {
+            receiver,
+            held: None,
+        }
+    }
+
+    /// The next message, or `None` once every sender is dropped and the queue
+    /// is empty. Cancel-safe: nothing is taken before the only `await` is done.
+    async fn next(&mut self) -> Option<Outbound> {
+        let mut message = match self.held.take() {
+            Some(held) => held,
+            None => self.receiver.recv().await?,
+        };
+        while let Ok(later) = self.receiver.try_recv() {
+            self.held = message.merge(later);
+            if self.held.is_some() {
+                break;
+            }
+        }
+        Some(message)
+    }
 }
 
 /// Everything an op reaches: the JS→Bevy senders, the feature-registry
@@ -109,7 +145,7 @@ impl Host {
             let mut events = handles.outbound.lock().await;
             let mut reload = handles.reload.lock().await;
             tokio::select! {
-                ev = events.recv() => ev, // Some(outbound), or None on shutdown
+                ev = events.next() => ev, // Some(outbound), or None on shutdown
                 r = reload.recv() => match r {
                     Some(()) => {
                         handles.reload_flag.set(true);

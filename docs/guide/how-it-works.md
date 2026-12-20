@@ -89,6 +89,10 @@ topmost node under the pointer that handles the event receives it (see
 [Mouse](events/mouse.md)). The same channel carries the app's own events,
 request responses and animation completions.
 
+React handles one event at a time, in order. Pointer moves and wheel turns
+that pile up during a slow render are merged into one (see
+[When React falls behind](events/mouse.md#when-react-falls-behind)).
+
 ## Talking to your app
 
 App-level state uses three typed channels, each defined by a Rust type and

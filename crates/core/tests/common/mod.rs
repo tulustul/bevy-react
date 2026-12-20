@@ -34,6 +34,17 @@ impl Js {
     /// Write `app` into a fresh temp dir named after `test` and spawn the JS
     /// thread on it, running `engine`, with the core's built-in registry.
     pub fn spawn(engine: JsEngine, test: &str, app: impl AsRef<[u8]>) -> Self {
+        Self::spawn_behind(engine, test, app, Vec::new())
+    }
+
+    /// [`Self::spawn`] with `queued` already waiting for the app, as if it had
+    /// been busy while Bevy sent them.
+    pub fn spawn_behind(
+        engine: JsEngine,
+        test: &str,
+        app: impl AsRef<[u8]>,
+        queued: Vec<Outbound>,
+    ) -> Self {
         let dir = std::env::temp_dir().join(format!(
             "bevy-react-{test}-{engine:?}-{}",
             std::process::id()
@@ -50,6 +61,9 @@ impl Js {
         let (request_tx, _requests) = crossbeam_channel::unbounded();
         let (anim_tx, _anims) = crossbeam_channel::unbounded();
         let (outbound, outbound_rx) = tokio::sync::mpsc::unbounded_channel();
+        for message in queued {
+            outbound.send(message).expect("the receiver is held");
+        }
         let (reload, reload_rx) = tokio::sync::mpsc::unbounded_channel();
         let senders = HostSenders {
             ops: ops_tx,
@@ -79,17 +93,20 @@ impl Js {
         }
     }
 
+    /// Queue `message` for the app.
+    pub fn send(&self, message: Outbound) {
+        self.outbound.send(message).expect("JS thread gone");
+    }
+
     /// Report a click (the synthetic apps don't care on which node).
     pub fn click(&self) {
-        self.outbound
-            .send(Outbound::UiEvent {
-                event: UiEvent {
-                    id: 1,
-                    kind: "click".into(),
-                    ..Default::default()
-                },
-            })
-            .expect("JS thread gone");
+        self.send(Outbound::UiEvent {
+            event: UiEvent {
+                id: 1,
+                kind: "click".into(),
+                ..Default::default()
+            },
+        });
     }
 
     /// The value of the next emit named `name` (others are skipped); panics

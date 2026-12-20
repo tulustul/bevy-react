@@ -95,7 +95,7 @@ pub fn collect_hover_events(
                 Some(pos),
                 Some(abs),
                 None,
-                Some(mods),
+                Some((pointer, mods)),
             );
         }
     }
@@ -123,7 +123,7 @@ pub fn collect_hover_events(
                     Some(pos),
                     Some(sample.client),
                     None,
-                    Some(mods),
+                    Some((pointer, mods)),
                 );
             }
         }
@@ -272,6 +272,7 @@ mod tests {
         assert_eq!(moved.len(), 1, "the still pointer's node hears nothing");
         let ev = &moved[0];
         assert_eq!((ev.id, ev.kind.as_str()), (7, "pointerHover"));
+        assert_eq!(ev.pointer, Some(PointerId::Mouse));
         assert_eq!((ev.client_x, ev.client_y), (Some(12.0), Some(22.0)));
         assert_eq!(ev.button, None, "hover moves carry no button");
         assert_eq!(
