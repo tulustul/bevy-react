@@ -360,10 +360,14 @@ impl DrivenExtValues {
 ///   backend reports. Before interaction styling and the hover/pointer event
 ///   collectors. (An element a picking backend does hit needs no system at
 ///   all: hover, enter/leave and the drag handlers follow the hover map.)
-/// - [`ElementRasterSet`] (`Update`): repaint an element-owned texture from
-///   this frame's final state. After the op drain, the animation appliers,
-///   and the transition drive, so a driven or eased value paints the same
-///   frame.
+/// - [`ElementRasterSet`] (`PostUpdate` or `Update`): repaint an element-owned
+///   texture from this frame's final state. In `PostUpdate` it is after
+///   `UiSystems::Layout` and before the layer captures and the asset events
+///   are resolved: a texture sized by its node belongs there, or it is blank
+///   for the node's first frame and stretched for a frame after each resize.
+///   In `Update` it is after the op drain, the animation appliers, and the
+///   transition drive, so a driven or eased value paints the same frame, but
+///   a `ComputedNode` read there is last frame's.
 /// - [`ElementOverrideSet`] (`Update`): an element system that overrides
 ///   what this frame's op drain and drivers wrote (an `<anchor>`'s layout
 ///   seed and its adoption into the anchor layer). After the op drain, the

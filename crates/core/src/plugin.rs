@@ -788,21 +788,6 @@ impl Plugin for ReactUiPlugin {
                 // the op drain (freshly-stamped `NodeCursor`s visible); this
                 // sub-tuple keeps the outer tuple under Bevy's arity limit.
                 (
-                    // Repaint svg surfaces — svg-mode `<image>`
-                    // documents and JSX `<svg>` shape trees: reads last
-                    // frame's `ComputedNode` after the op drain (fresh
-                    // `SvgSurface`s AND the flushed queued `SvgShape`/child
-                    // writes visible — the JSX dirt derivation needs them
-                    // same-frame), rasters at laid-out size. Also after the
-                    // animation appliers: their shape-attr stage writes driven
-                    // `SvgShape` seeds, and the raster must read them the same
-                    // frame or a driven animation paints one frame late
-                    // (pinned by `driven_shape_attr_repaints_same_frame`).
-                    // Also after `drive_transitions`: the shape
-                    // transition channel writes eased `SvgShape` attrs and the
-                    // raster must paint them the SAME frame (pinned by
-                    // `eased_shape_attr_repaints_same_frame`).
-                    crate::svg::update_svg_surfaces.in_set(crate::ext::ElementRasterSet),
                     crate::cursor::drive_cursor_icon.after(apply_js_ops),
                     // Spawn/teardown the Bevy scrollbar widget over each
                     // `overflow: scroll` container that declared a `scrollbar`
@@ -961,6 +946,22 @@ impl Plugin for ReactUiPlugin {
                 .after(apply_js_ops)
                 .after(AnimationSet::Apply)
                 .after(crate::transition::drive_transitions),
+        );
+        // The same set in `PostUpdate`: after layout, so a texture sized by
+        // its node is painted in the frame the node is laid out (pinned by
+        // the facade's `svg_paint` test). Before the resolver drains the
+        // layer dirt and before the asset events go out, so the layer capture
+        // and the render extraction both see the pixels this frame.
+        app.configure_sets(
+            PostUpdate,
+            crate::ext::ElementRasterSet
+                .after(bevy::ui::UiSystems::Layout)
+                .before(crate::layer::resolve_layer_repaints)
+                .before(bevy::asset::AssetEventSystems),
+        );
+        app.add_systems(
+            PostUpdate,
+            crate::svg::update_svg_surfaces.in_set(crate::ext::ElementRasterSet),
         );
         // `ElementOverrideSet`: an element system that overrides what this
         // frame's op drain and drivers wrote — the `<anchor>` re-seeds its

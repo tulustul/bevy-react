@@ -105,9 +105,9 @@ impl SvgJsxSurface {
 /// Repaint every JSX `<svg>` root whose raster is stale — a repaint request
 /// (`dirty`), a layout resize, or a shape/child-list change (derived below)
 /// — and upload the result into the backing image. Reads the node's size
-/// from [`ComputedNode`] (already physical px, so HiDPI rasters crisp); a
-/// freshly-mounted node has no size yet and rasters next frame, once layout
-/// ran.
+/// from [`ComputedNode`] (already physical px, so HiDPI rasters crisp). Runs
+/// in `PostUpdate` after layout, so a new, resized or rescaled root is painted
+/// in the frame it is laid out.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn update_jsx_svg_surfaces(
     mut images: ResMut<Assets<Image>>,
